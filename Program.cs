@@ -15,6 +15,9 @@ class Program
     static int threads = 8; // Get the number of available processor cores
 
     static decimal[] results = new decimal[threads+4];
+    static decimal[] running = new decimal[threads+4];
+    static decimal[] co_res = new decimal[threads + 4];
+    
     static int offset = 10000000 / threads;
 
     private static void ThreadWork(int start)
@@ -22,9 +25,13 @@ class Program
         CalClass CF = new CalClass();
         int i = 0;
         decimal t_result = 0;
+        int threadId = Thread.CurrentThread.ManagedThreadId;
+        int lastThreadId = threadId == 4 ? 11 : threadId - 1;
         // decimal c = 0;
+        Console.WriteLine($"Thread {threadId}, Last is {lastThreadId}.");
         while (i < 30)
         {
+            t_result = 0;
             int index = start;
             while (index < start + offset)
             {
@@ -32,13 +39,18 @@ class Program
                 // decimal t = t_result + y;
                 // c = (t - t_result) - y; // Handle precision issues
                 // t_result = t;
-                t_result += CF.Calculate1(ref data, ref index); 
+                t_result += CF.Calculate1(ref data, ref index);
             }
+            while (running[lastThreadId] == 0 || co_res[threadId] != 0) { }
+            Console.WriteLine($"Thread {threadId} finished iteration {i}");
+            co_res[threadId] = co_res[lastThreadId] + t_result;
+            co_res[lastThreadId] = 0;
+            running[lastThreadId] = 0;
+            running[threadId] = 1;
+
             i++;
         }
-        Console.WriteLine($"Thread {Thread.CurrentThread.ManagedThreadId} finished with partial result: {t_result.ToString("F25")}");   
-        // result += t_result;
-        results[Thread.CurrentThread.ManagedThreadId] = t_result; // Store the result for each thread
+
     }
 
     private static void LoadData()
@@ -69,6 +81,7 @@ class Program
         Stopwatch _st = new Stopwatch();
         _st.Start();
 
+        running[11] = 1;
         for (int i = 0; i < threads; i++)
         {
             Th[i].Start();
@@ -83,6 +96,6 @@ class Program
         }
 
         _st.Stop();
-        Console.WriteLine($"Calculation finished in {_st.ElapsedMilliseconds} ms. Result: {result.ToString("F25")}");
+        Console.WriteLine($"Calculation finished in {_st.ElapsedMilliseconds} ms. Co_result: {co_res[11].ToString("F25")}");
     }
 }
